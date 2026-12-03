@@ -155,6 +155,14 @@ On the live testnet you are currently trusting the core team not to abuse these 
 
 ---
 
+## Quantum Exposure
+
+Every signature in DAI is Ethereum's: wallets, transactions (including the orchestrator key that publishes reward roots), and the payment vouchers and receipts planned for later phases all use **secp256k1 ECDSA**. A large enough quantum computer running Shor's algorithm could recover a private key from its public key, and then sign as that wallet. No such machine exists today.
+
+This is Ethereum's problem to fix, not this project's. DAI cannot make Ethereum accounts quantum-safe from the outside; when Ethereum adopts post-quantum signatures, DAI will move to them. Until then, ordinary hygiene limits the exposure: a wallet's public key is only revealed once it has sent a transaction, so fresh receive-only addresses are less exposed than active ones. The keccak256 hashes in the Merkle reward tree are not meaningfully weakened by known quantum attacks; the exposure is the signatures.
+
+---
+
 ## What This Means for Contributors
 
 Before submitting code, ask:
