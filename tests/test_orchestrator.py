@@ -153,6 +153,48 @@ def test_api_key_rejects_wrong_token():
     assert r.status_code == 401
 
 
+def test_api_key_rejects_prefix_and_suffix_tokens():
+    orchestrator._api_key = "secret"
+    with TestClient(app) as client:
+        for token in ("secre", "secret2"):
+            r = client.post("/v1/chat/completions",
+                json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert r.status_code == 401, token
+
+
+def test_api_key_non_ascii_token_gives_401_not_500():
+    # secrets.compare_digest raises TypeError on non-ASCII str; the check
+    # compares bytes so a non-ASCII token is a plain rejection.
+    from fastapi.security import HTTPAuthorizationCredentials
+    orchestrator._api_key = "secret"
+    creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials="sécret")
+    with pytest.raises(orchestrator.HTTPException) as exc:
+        orchestrator._check_api_key(creds)
+    assert exc.value.status_code == 401
+    orchestrator._check_api_key(
+        HTTPAuthorizationCredentials(scheme="Bearer", credentials="secret"))
+
+
+def test_api_key_check_uses_constant_time_compare(monkeypatch):
+    calls = []
+    real = orchestrator.secrets.compare_digest
+
+    def spy(a, b):
+        calls.append((a, b))
+        return real(a, b)
+
+    monkeypatch.setattr(orchestrator.secrets, "compare_digest", spy)
+    orchestrator._api_key = "secret"
+    with TestClient(app) as client:
+        client.post("/v1/chat/completions",
+            json={"model": "llama3", "messages": [{"role": "user", "content": "hi"}]},
+            headers={"Authorization": "Bearer wrongkey"},
+        )
+    assert calls == [(b"wrongkey", b"secret")]
+
+
 # ── Async round-trip tests ─────────────────────────────────────────────────────
 
 async def _post(payload: dict, headers: dict = None) -> httpx.Response:

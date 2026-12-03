@@ -42,6 +42,7 @@ import asyncio
 import json
 import logging
 import random
+import secrets
 import sys
 import time
 import os
@@ -121,7 +122,11 @@ _bearer = HTTPBearer(auto_error=False)
 def _check_api_key(creds: Optional[HTTPAuthorizationCredentials] = Security(_bearer)):
     if _api_key is None:
         return  # open access
-    if creds is None or creds.credentials != _api_key:
+    # Constant-time compare so the key cannot be guessed byte by byte from
+    # response timing.
+    if creds is None or not secrets.compare_digest(
+        creds.credentials.encode("utf-8"), _api_key.encode("utf-8")
+    ):
         raise HTTPException(status_code=401, detail="Invalid or missing API key.")
 
 class NodeConnection:
