@@ -119,6 +119,31 @@ Until the relay layer is built, nodes connect directly and the orchestrator sees
 
 ---
 
+## Encryption in Transit
+
+Clients, the orchestrator and nodes exchange prompts, results and API keys. On one machine (`localhost`) plain `http://` and `ws://` are fine. **Across any real network they must be encrypted**: `https://` for clients, `wss://` for nodes. Otherwise anyone on the path (shared Wi-Fi, an ISP, a cloud host's network) can read prompts and steal the API key.
+
+The defaults are `http://localhost:8000` and `ws://localhost:8000/ws/node`, for local development. The node (`compute/node.py`), the agent runner (`application/agent_runner.py`) and both installers print a warning when given an unencrypted URL that is not on this machine. The orchestrator warns when it listens beyond localhost without TLS.
+
+Two ways to serve TLS:
+
+1. **Directly from the orchestrator.** Pass a certificate and key (PEM):
+   ```
+   python protocol/orchestrator.py --host 0.0.0.0 --port 443        --ssl-certfile /path/fullchain.pem --ssl-keyfile /path/privkey.pem
+   ```
+   (or set `DAI_SSL_CERTFILE` / `DAI_SSL_KEYFILE`). Nodes then connect with `--orchestrator wss://your.host/ws/node`, clients with `--endpoint https://your.host`.
+2. **Behind a TLS reverse proxy** (recommended for a public deployment: automatic certificate renewal). Keep the orchestrator on `127.0.0.1:8000` and let the proxy terminate TLS. With [Caddy](https://caddyserver.com), a complete `Caddyfile` is:
+   ```
+   your.host {
+       reverse_proxy 127.0.0.1:8000
+   }
+   ```
+   Caddy obtains the certificate and passes WebSocket upgrades through. nginx works too; it needs `proxy_http_version 1.1` and the `Upgrade`/`Connection` headers on `/ws/`.
+
+Encryption protects data on the wire only. The orchestrator still sees prompts in the clear (see Rule 6 and *Known Centralization*).
+
+---
+
 ## Known Centralization (Current State)
 
 For honesty, the centralizations that exist **today** and are **not** the intended end state:

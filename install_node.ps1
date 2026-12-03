@@ -45,6 +45,10 @@ Write-Host ""
 
 $orchestrator = Read-Host "  Orchestrator URL [ws://localhost:8000/ws/node]"
 if (-not $orchestrator) { $orchestrator = "ws://localhost:8000/ws/node" }
+if ($orchestrator -like "ws://*" -and $orchestrator -notmatch '^ws://(localhost|127\.[0-9.]+|\[::1\])([:/]|$)') {
+    Write-Host "  WARNING: $orchestrator is not encrypted and not on this machine." -ForegroundColor Yellow
+    Write-Host "  Prompts and results will cross the network in plain text. Use wss:// instead." -ForegroundColor Yellow
+}
 
 $models = Read-Host "  Models to offer, comma-separated [any]"
 if (-not $models) { $models = "any" }

@@ -33,6 +33,9 @@ import time
 import os
 import httpx
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from shared.transport import unencrypted_url_warning
+
 # Cost estimate — mirrors ledger.py BASE_REWARD so the budget is meaningful
 ESTIMATED_COST_PER_TASK = 10.0  # DAI tokens per task (conservative)
 
@@ -105,6 +108,9 @@ def run(args):
 
     print(f"\nDAI Agent Runner")
     print(f"  Endpoint : {endpoint}")
+    warning = unencrypted_url_warning(endpoint, "Endpoint")
+    if warning:
+        print(f"  WARNING: {warning}", file=sys.stderr)
     print(f"  Model    : {model}")
     print(f"  Budget   : {budget} DAI" if budget else "  Budget   : unlimited")
     print(f"  Loop     : {'yes' if loop else 'once per prompt'}")
@@ -183,7 +189,8 @@ def main():
     parser.add_argument("--prompt-file", help="File with one prompt per line")
     parser.add_argument("--model", default="any", help="Model to request (default: any)")
     parser.add_argument("--endpoint", default="http://localhost:8000",
-                        help="Orchestrator HTTP endpoint (default: localhost)")
+                        help="Orchestrator endpoint (default: localhost). "
+                             "Use https:// for anything not on this machine.")
     parser.add_argument("--budget", type=float, default=None,
                         help="Max DAI tokens to spend before pausing (default: unlimited)")
     parser.add_argument("--interval", type=float, default=2.0,

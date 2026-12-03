@@ -41,6 +41,7 @@ import websockets
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from shared.schemas import NodeInfo, WSMessage
+from shared.transport import unencrypted_url_warning
 
 logging.basicConfig(
     level=logging.INFO,
@@ -272,7 +273,8 @@ async def run_node(orchestrator_url: str, node_info: NodeInfo, use_ollama: bool,
 
 def parse_args():
     parser = argparse.ArgumentParser(description="DAI Node Client — join the network and earn by sharing compute.")
-    parser.add_argument("--orchestrator", default="ws://localhost:8000/ws/node")
+    parser.add_argument("--orchestrator", default="ws://localhost:8000/ws/node",
+                        help="Orchestrator WebSocket URL. Use wss:// for anything not on this machine.")
     parser.add_argument("--models", default=None, help="Comma-separated model names (default: auto-detect from Ollama, or 'any' in mock mode)")
     parser.add_argument("--gpu", action="store_true")
     parser.add_argument("--vram", type=float, default=None, help="VRAM in GB")
@@ -288,6 +290,12 @@ def parse_args():
 
 if __name__ == "__main__":
     args = parse_args()
+
+    for _url, _what in ((args.orchestrator, "Orchestrator URL"),
+                        (args.ollama_url, "Inference backend URL")):
+        _warning = unencrypted_url_warning(_url, _what)
+        if _warning:
+            log.warning(_warning)
 
     ollama_url = args.ollama_url
     available_models = []

@@ -62,6 +62,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from shared.transport import is_loopback_host
 from shared.schemas import (
     ChatRequest, ChatResponse, Choice, Message, Role, Usage,
     Task, TaskResult, TaskStatus,
@@ -906,6 +907,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="DAI Orchestrator")
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--ssl-certfile", default=os.getenv("DAI_SSL_CERTFILE"),
+                        help="TLS certificate (PEM). With --ssl-keyfile, serves https:// and "
+                             "wss:// directly. Alternative: run behind a TLS reverse proxy "
+                             "(docs/SECURITY.md, 'Encryption in transit').")
+    parser.add_argument("--ssl-keyfile", default=os.getenv("DAI_SSL_KEYFILE"),
+                        help="TLS private key (PEM) for --ssl-certfile.")
     parser.add_argument("--api-key", default=os.getenv("DAI_API_KEY"),
                         help="Require this key on /v1/chat/completions requests (Bearer token). "
                              "Omit for open access (local dev default).")
@@ -988,6 +995,8 @@ if __name__ == "__main__":
                              f"dishonesty verdict (0,1]; default {DEFAULT_SLASH_FRACTION}.")
 
     args = parser.parse_args()
+    if bool(args.ssl_certfile) != bool(args.ssl_keyfile):
+        parser.error("--ssl-certfile and --ssl-keyfile must be given together")
     if args.committee_size < 1 or args.committee_size % 2 == 0:
         parser.error("--committee-size must be an odd integer >= 1")
     if not 0.0 < args.slash_fraction <= 1.0:
@@ -1071,4 +1080,13 @@ if __name__ == "__main__":
     else:
         log.info("Running in MOCK mode — in-memory ledger only (no blockchain required)")
 
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    if args.ssl_certfile:
+        log.info("TLS enabled: serving https:// and wss://")
+    elif not is_loopback_host(args.host):
+        log.warning(
+            f"Listening on {args.host} without TLS: traffic from other machines "
+            f"(prompts, results, API keys) is plain text. Use --ssl-certfile/"
+            f"--ssl-keyfile or a TLS reverse proxy (docs/SECURITY.md)."
+        )
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning",
+                ssl_certfile=args.ssl_certfile, ssl_keyfile=args.ssl_keyfile)

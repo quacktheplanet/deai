@@ -52,6 +52,13 @@ echo ""
 
 read -rp "  Orchestrator URL [ws://localhost:8000/ws/node]: " ORCHESTRATOR
 ORCHESTRATOR="${ORCHESTRATOR:-ws://localhost:8000/ws/node}"
+case "$ORCHESTRATOR" in
+  ws://localhost|ws://localhost[:/]*|ws://127.*|ws://\[::1\]*|wss://*) ;;
+  ws://*)
+    echo -e "  ${YELLOW}WARNING: $ORCHESTRATOR is not encrypted and not on this machine.${NC}"
+    echo -e "  ${YELLOW}Prompts and results will cross the network in plain text. Use wss:// instead.${NC}"
+    ;;
+esac
 
 read -rp "  Models to offer, comma-separated [any]: " MODELS
 MODELS="${MODELS:-any}"

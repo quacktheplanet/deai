@@ -225,6 +225,19 @@ def test_run_multiple_prompts_run_in_order(tmp_path):
     assert calls == ["First", "Second", "Third"]
 
 
+def test_run_warns_on_unencrypted_remote_endpoint(capsys):
+    with patch("agent_runner.send_task", return_value=_response()),          patch("agent_runner.time.sleep"):
+        run(_args(endpoint="http://10.0.0.5:8000"))
+    assert "not encrypted" in capsys.readouterr().err
+
+
+def test_run_no_warning_for_https_or_localhost(capsys):
+    for endpoint in ("https://orchestrator.example.com", "http://localhost:8000"):
+        with patch("agent_runner.send_task", return_value=_response()),              patch("agent_runner.time.sleep"):
+            run(_args(endpoint=endpoint))
+    assert "not encrypted" not in capsys.readouterr().err
+
+
 # ── run() — loop mode ──────────────────────────────────────────────────────────
 
 def test_run_loop_cycles_prompts_until_budget():
