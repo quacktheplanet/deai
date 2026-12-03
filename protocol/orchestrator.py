@@ -901,6 +901,36 @@ def root():
     return {"service": "DAI Orchestrator", "version": "0.1.0", "docs": "/docs", "status": "/status"}
 
 
+# ── Startup exposure warnings ─────────────────────────────────────────────────
+
+def startup_exposure_warnings(host: str, api_key: Optional[str], tls: bool) -> list:
+    """Warnings for an orchestrator reachable from other machines.
+
+    Listening beyond localhost is allowed (nodes on other machines need it);
+    these only make the risks loud. See docs/SECURITY.md.
+    """
+    if is_loopback_host(host):
+        return []
+    warnings = []
+    if not api_key:
+        bar = "!" * 72
+        warnings.append(
+            f"\n{bar}\n"
+            f"  OPEN ACCESS: listening on {host} with NO API KEY.\n"
+            f"  Anyone who can reach this machine can send inference requests\n"
+            f"  and use your nodes. Set --api-key (or DAI_API_KEY), or use\n"
+            f"  --host 127.0.0.1 if only this machine needs access.\n"
+            f"{bar}"
+        )
+    if not tls:
+        warnings.append(
+            f"Listening on {host} without TLS: traffic from other machines "
+            f"(prompts, results, API keys) is plain text. Use --ssl-certfile/"
+            f"--ssl-keyfile or a TLS reverse proxy (docs/SECURITY.md)."
+        )
+    return warnings
+
+
 # ── Entry point ───────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
@@ -1082,11 +1112,7 @@ if __name__ == "__main__":
 
     if args.ssl_certfile:
         log.info("TLS enabled: serving https:// and wss://")
-    elif not is_loopback_host(args.host):
-        log.warning(
-            f"Listening on {args.host} without TLS: traffic from other machines "
-            f"(prompts, results, API keys) is plain text. Use --ssl-certfile/"
-            f"--ssl-keyfile or a TLS reverse proxy (docs/SECURITY.md)."
-        )
+    for warning in startup_exposure_warnings(args.host, args.api_key, bool(args.ssl_certfile)):
+        log.warning(warning)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning",
                 ssl_certfile=args.ssl_certfile, ssl_keyfile=args.ssl_keyfile)

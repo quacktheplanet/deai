@@ -195,6 +195,28 @@ def test_api_key_check_uses_constant_time_compare(monkeypatch):
     assert calls == [(b"wrongkey", b"secret")]
 
 
+# ── Startup exposure warnings ─────────────────────────────────────────────────
+
+def test_no_warnings_on_localhost():
+    for host in ("127.0.0.1", "localhost", "::1"):
+        assert orchestrator.startup_exposure_warnings(host, None, False) == []
+
+
+def test_open_access_warning_when_public_without_key():
+    warnings = orchestrator.startup_exposure_warnings("0.0.0.0", None, True)
+    assert len(warnings) == 1 and "NO API KEY" in warnings[0]
+
+
+def test_no_open_access_warning_with_key():
+    warnings = orchestrator.startup_exposure_warnings("0.0.0.0", "secret", True)
+    assert warnings == []
+
+
+def test_plaintext_warning_when_public_without_tls():
+    warnings = orchestrator.startup_exposure_warnings("0.0.0.0", "secret", False)
+    assert len(warnings) == 1 and "without TLS" in warnings[0]
+
+
 # ── Async round-trip tests ─────────────────────────────────────────────────────
 
 async def _post(payload: dict, headers: dict = None) -> httpx.Response:
