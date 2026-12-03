@@ -48,6 +48,24 @@ python compute/node.py --ollama --auto
 python application/agent_runner.py --prompt "Summarize today's AI news" --budget 50 --loop
 ```
 
+### Running your own server safely (testing phase)
+
+The commands above are for trying DAI on one machine. If your orchestrator can be reached from **other machines** (a second PC, a cloud server, your home network), protect it. Otherwise anyone who can reach it can send requests and use your nodes for free:
+
+1. **Set an API key.** Pick a long random secret and keep it out of files you commit or share:
+   ```bash
+   # Linux / macOS
+   export DAI_API_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+   # Windows PowerShell
+   $env:DAI_API_KEY = python -c "import secrets; print(secrets.token_urlsafe(32))"
+
+   python protocol/orchestrator.py          # picks up DAI_API_KEY
+   ```
+   Give the key only to people you want using your server. Clients send it with `--api-key` (or the same `DAI_API_KEY` variable): `python test_request.py --api-key ...`, `python application/agent_runner.py --api-key ...`.
+2. **Encrypt the connection** (`https://` and `wss://`). Over plain `http://` the key and every prompt cross the network readable. See [docs/SECURITY.md, "Encryption in Transit"](docs/SECURITY.md#encryption-in-transit).
+
+The orchestrator prints a warning at startup when it is reachable from other machines without a key or without encryption. Current limit: the API key controls who can send **requests**; it does not yet control who can connect a **node**.
+
 **Want on-chain rewards?** Mock mode runs without a blockchain — when you're ready to wire up real contracts, see [docs/CHAIN_SETUP.md](docs/CHAIN_SETUP.md).
 
 ---

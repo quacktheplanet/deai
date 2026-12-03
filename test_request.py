@@ -7,16 +7,20 @@ Usage:
     python test_request.py --count 5             # send 5 requests in parallel
     python test_request.py --model llama3
     python test_request.py --status              # just show network state
+    python test_request.py --api-key KEY         # if the orchestrator has a key
+                                                 # (or set DAI_API_KEY)
 """
 
 import httpx
 import argparse
+import os
 import sys
 import time
 import threading
 
 
-def send_request(model: str, message: str, url: str, index: int = 0) -> dict:
+def send_request(model: str, message: str, url: str, index: int = 0,
+                 api_key: str = None) -> dict:
     payload = {
         "model": model,
         "messages": [{"role": "user", "content": message}],
@@ -25,7 +29,8 @@ def send_request(model: str, message: str, url: str, index: int = 0) -> dict:
     t0 = time.time()
     try:
         with httpx.Client(timeout=90.0) as client:
-            resp = client.post(f"{url}/v1/chat/completions", json=payload)
+            headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+            resp = client.post(f"{url}/v1/chat/completions", json=payload, headers=headers)
             resp.raise_for_status()
             data = resp.json()
         elapsed = round(time.time() - t0, 2)
@@ -73,6 +78,8 @@ if __name__ == "__main__":
     parser.add_argument("--count", type=int, default=1, help="Number of parallel requests to send (default: 1)")
     parser.add_argument("--url", default="http://localhost:8000", help="Orchestrator URL")
     parser.add_argument("--status", action="store_true", help="Just show network status")
+    parser.add_argument("--api-key", default=os.getenv("DAI_API_KEY"),
+                        help="API key, if the orchestrator requires one (default: DAI_API_KEY)")
     args = parser.parse_args()
 
     check_status(args.url)
@@ -84,14 +91,14 @@ if __name__ == "__main__":
     print(f"  Message: {args.message}\n")
 
     if args.count == 1:
-        r = send_request(args.model, args.message, args.url, 0)
+        r = send_request(args.model, args.message, args.url, 0, args.api_key)
         print_result(r, args.model)
     else:
         results = [None] * args.count
         threads = []
 
         def worker(i):
-            results[i] = send_request(args.model, args.message, args.url, i)
+            results[i] = send_request(args.model, args.message, args.url, i, args.api_key)
 
         t0 = time.time()
         for i in range(args.count):
