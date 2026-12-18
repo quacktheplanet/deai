@@ -305,3 +305,5 @@ Before contributing code, read [SECURITY.md](docs/SECURITY.md). The rules there 
 ## License
 
 [MIT](LICENSE)
+
+Support this project: [ko-fi.com/madebynodev](https://ko-fi.com/madebynodev)
